@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from financas.clock import Clock
 from financas.db.models import (
+    Categoria,
     Lancamento,
     Membro,
     Origem,
@@ -185,8 +186,21 @@ def _dados(fatura: Fatura, linha: LinhaFatura) -> DadosLancamento:
     )
 
 
+def _problema_categoria(nome: str, existentes: dict[str, Categoria]) -> str | None:
+    """Categoria da regra que já existe mas não pode receber uma compra no crédito."""
+    cat = existentes.get(normalizar(nome))
+    if cat is None:
+        return None  # será criada na gravação
+    if not cat.ativa:
+        return f"categoria '{cat.nome}' está inativa: reative-a ou ajuste as regras"
+    if cat.tipo == TipoCategoria.RECEITA.value:
+        return f"categoria '{cat.nome}' é só de receitas: ajuste o tipo ou as regras"
+    return None
+
+
 async def planejar(s: AsyncSession, titular: Membro, fatura: Fatura, regras: Regras) -> Plano:
     """Classifica cada linha da fatura, sem gravar nada."""
+    existentes = {normalizar(c.nome): c for c in await categorias.listar(s)}
     datas = {linha.data for linha in fatura.linhas}
     margem = timedelta(days=TOLERANCIA_RECORRENCIA_DIAS)
     q = (
@@ -218,6 +232,10 @@ async def planejar(s: AsyncSession, titular: Membro, fatura: Fatura, regras: Reg
             itens.append(ItemPlano(linha, Situacao.ERRO, detalhe=str(e)))
             continue
         categoria = regras.categoria(linha.descricao)
+        problema = _problema_categoria(categoria, existentes) if categoria else None
+        if problema is not None:
+            itens.append(ItemPlano(linha, Situacao.ERRO, categoria, detalhe=problema))
+            continue
         igual = next((x for x in livres if _equivale(x, dados)), None)
         if igual is not None:
             livres.remove(igual)  # cada compra existente cobre uma única linha

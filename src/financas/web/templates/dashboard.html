@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Dashboard{% endblock %}
-{% block cabecalho %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>{% endblock %}
+{% block cabecalho %}<script src="{{ estatico('vendor/chart-4.4.1.umd.js') }}" defer></script>{% endblock %}
 {% block conteudo %}
 {% set o = resumo.orcamento %}
 <div class="titulo-pagina">

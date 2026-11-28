@@ -59,7 +59,8 @@ async def login_form(request: Request) -> Response:
 async def login(request: Request) -> Response:
     e = estado(request)
     form = await request.form()
-    login_txt = str(form.get("login", ""))
+    # Mesma normalização do ``autenticar``: o limite de tentativas conta o login gravado.
+    login_txt = str(form.get("login", "")).strip()[:60]
     if not auth.tokens_iguais(
         str(form.get(auth.CAMPO_CSRF, "")), request.cookies.get(auth.COOKIE_CSRF_LOGIN)
     ):

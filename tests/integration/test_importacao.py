@@ -246,6 +246,25 @@ async def test_erros_bloqueiam_a_importacao(
         assert await s.scalar(select(func.count()).select_from(Lancamento)) == 0
 
 
+async def test_categoria_inativa_ou_de_receita_e_erro_na_previa(
+    fabrica: async_sessionmaker[AsyncSession], clock, arquivo: Path
+) -> None:  # type: ignore[no-untyped-def]
+    async with fabrica() as s, s.begin():
+        carlos = await f.membro(s, "Carlos", admin=True)
+        s.add_all([
+            Categoria(nome="Pets", tipo="DESPESA", ativa=False),
+            Categoria(nome="Saude", tipo="RECEITA", ativa=True),
+        ])  # fmt: skip
+        await s.flush()
+        plano = await imp.planejar(s, carlos, ler_fatura(arquivo), REGRAS)
+        erros = {i.categoria: i.detalhe for i in plano.com(Situacao.ERRO)}
+        assert set(erros) == {"Pets", "Saúde"}
+        assert "inativa" in erros["Pets"] and "receitas" in erros["Saúde"]
+        with pytest.raises(OperacaoInvalida, match="linhas com erro"):
+            await imp.executar(s, clock, plano)
+        assert await s.scalar(select(func.count()).select_from(Lancamento)) == 0
+
+
 async def test_membro_e_permissoes(
     fabrica: async_sessionmaker[AsyncSession], clock, arquivo: Path
 ) -> None:  # type: ignore[no-untyped-def]

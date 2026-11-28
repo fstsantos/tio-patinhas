@@ -106,6 +106,19 @@ async def test_login_e_sessao(cliente: httpx.AsyncClient, pessoas: dict[str, int
     assert "default-src 'self'" in r.headers["content-security-policy"]
 
 
+async def test_scripts_servidos_localmente(
+    cliente: httpx.AsyncClient, pessoas: dict[str, int]
+) -> None:
+    await entrar(cliente, "ana")
+    r = await cliente.get("/")
+    assert "script-src 'self';" in r.headers["content-security-policy"]
+    assert "jsdelivr" not in r.headers["content-security-policy"]
+    scripts = re.findall(r'<script src="([^"]+)"', r.text)
+    assert scripts and all(src.startswith("/static/") for src in scripts)
+    for src in scripts:
+        assert (await cliente.get(src)).status_code == 200
+
+
 async def test_login_invalido_e_limite(cliente: httpx.AsyncClient, pessoas: dict[str, int]) -> None:
     for _ in range(5):
         r = await entrar(cliente, "ana", "errada-errada")
@@ -114,6 +127,16 @@ async def test_login_invalido_e_limite(cliente: httpx.AsyncClient, pessoas: dict
     assert r.status_code == 429
     r = await entrar(cliente, "bia")  # outro login no mesmo IP ainda pode
     assert r.status_code == 303
+
+
+async def test_limite_de_login_nao_se_contorna_com_espacos(
+    cliente: httpx.AsyncClient, pessoas: dict[str, int]
+) -> None:
+    for variante in ("ana ", " ana", "ANA  ", "ana\t", " Ana "):
+        r = await entrar(cliente, variante, "errada-errada")
+        assert r.status_code == 401
+    r = await entrar(cliente, "ana ")  # senha certa, mas o login já está bloqueado
+    assert r.status_code == 429
 
 
 async def test_login_sem_csrf(cliente: httpx.AsyncClient, pessoas: dict[str, int]) -> None:

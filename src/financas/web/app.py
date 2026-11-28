@@ -168,7 +168,17 @@ def _criar_templates() -> Jinja2Templates:
     )
     estaticos = {
         n: _estatico(n)
-        for n in ("app.css", "app.js", "tema.js", "icone-32.png", "icone-96.png", "icone-192.png")
+        for n in (
+            "app.css",
+            "app.js",
+            "tema.js",
+            "icone-32.png",
+            "icone-96.png",
+            "icone-192.png",
+            # Bibliotecas servidas daqui, não de CDN (sem script de terceiros na página).
+            "vendor/htmx-1.9.12.min.js",
+            "vendor/chart-4.4.1.umd.js",
+        )
     }
     t.env.globals.update(
         StatusLancamento=StatusLancamento,
@@ -208,7 +218,7 @@ async def _ciclo_de_vida(app: FastAPI) -> AsyncIterator[None]:
 
 
 CSP = (
-    "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; "
+    "default-src 'self'; script-src 'self'; "
     "style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
     "base-uri 'self'; form-action 'self'"
 )

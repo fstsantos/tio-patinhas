@@ -64,6 +64,7 @@ def ip_cliente(request: Request) -> str:
 
 async def bloqueado(s: AsyncSession, clock: Clock, login: str, ip: str) -> bool:
     desde = clock.agora() - JANELA_TENTATIVAS
+    login = login.strip()[:60]
     falhas = select(func.count()).where(
         TentativaLogin.sucesso.is_(False), TentativaLogin.created_at >= desde
     )
